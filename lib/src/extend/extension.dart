@@ -27,6 +27,9 @@ class Extension {
   /// Whether this extension is optional.
   final bool isOptional;
 
+  /// Whether this extension may duplicate media contexts when necessary.
+  final bool isDuplicate;
+
   /// The span for an `@extend` rule that defined this extension.
   ///
   /// If any extend rule for this is extension is mandatory, this is guaranteed
@@ -40,8 +43,10 @@ class Extension {
     this.span, {
     this.mediaContext,
     bool optional = false,
+    bool duplicate = false,
   })  : extender = Extender(extender),
-        isOptional = optional {
+        isOptional = optional,
+        isDuplicate = duplicate {
     this.extender._extension = this;
   }
 
@@ -51,10 +56,12 @@ class Extension {
         span,
         mediaContext: mediaContext,
         optional: isOptional,
+        duplicate: isDuplicate,
       );
 
-  String toString() =>
-      "$extender {@extend $target${isOptional ? ' !optional' : ''}}";
+  String toString() => "$extender {@extend $target"
+      "${isOptional ? ' !optional' : ''}"
+      "${isDuplicate ? ' !duplicate' : ''}}";
 }
 
 /// A selector that's extending another selector, such as `A` in `A {@extend
@@ -84,23 +91,81 @@ final class Extender {
       : specificity = specificity ?? selector.specificity,
         isOriginal = original;
 
-  /// Asserts that the [mediaContext] for a selector is compatible with the
-  /// query context for this extender.
-  void assertCompatibleMediaContext(List<CssMediaQuery>? mediaContext) {
+  /// Returns whether [mediaContext] is compatible with this extender's query
+  /// context.
+  ///
+  /// If this returns `false`, the extension should be ignored in the current
+  /// context.
+  ///
+  /// If [errorOnFailure] is `true`, this throws for invalid non-duplicate
+  /// cross-media extensions.
+  bool assertCompatibleMediaContext(
+    List<CssMediaQuery>? mediaContext, {
+    bool errorOnFailure = true,
+  }) {
     var extension = _extension;
-    if (extension == null) return;
+    if (extension == null) return true;
 
     var expectedMediaContext = extension.mediaContext;
-    if (expectedMediaContext == null) return;
+    if (expectedMediaContext == null) return true;
     if (mediaContext != null &&
         listEquals(expectedMediaContext, mediaContext)) {
-      return;
+      return true;
+    }
+
+    if (extension.isDuplicate &&
+        mediaContext != null &&
+        _mediaContextIsSubset(mediaContext, expectedMediaContext)) {
+      return true;
+    }
+
+    if (!errorOnFailure || extension.isDuplicate) {
+      return false;
     }
 
     throw SassException(
       "You may not @extend selectors across media queries.",
       extension.span,
     );
+  }
+
+  /// Returns whether [subset] is representable as the intersection of
+  /// [subset] and [superset].
+  ///
+  /// This is true if and only if [subset] is narrower than or equal to
+  /// [superset].
+  bool _mediaContextIsSubset(
+    List<CssMediaQuery> subset,
+    List<CssMediaQuery> superset,
+  ) =>
+      subset.every(
+        (subsetQuery) => superset.any(
+          (supersetQuery) => _mediaQueryIsSubset(subsetQuery, supersetQuery),
+        ),
+      );
+
+  /// Returns whether [subset] is narrower than or equal to [superset].
+  bool _mediaQueryIsSubset(CssMediaQuery subset, CssMediaQuery superset) {
+    switch (subset.merge(superset)) {
+      case MediaQueryMergeResult.empty:
+      case MediaQueryMergeResult.unrepresentable:
+        return false;
+
+      case MediaQuerySuccessfulMergeResult(:var query):
+        return equalsIgnoreCase(query.modifier, subset.modifier) &&
+            equalsIgnoreCase(query.type, subset.type) &&
+            _equivalentConditionSets(query.conditions, subset.conditions);
+    }
+  }
+
+  /// Returns whether [left] and [right] represent the same conjunction of
+  /// conditions, ignoring order and duplicates.
+  bool _equivalentConditionSets(List<String> left, List<String> right) {
+    var leftSet = left.toSet();
+    var rightSet = right.toSet();
+    return leftSet.length == rightSet.length &&
+        leftSet.containsAll(rightSet) &&
+        rightSet.containsAll(leftSet);
   }
 
   String toString() => selector.toString();

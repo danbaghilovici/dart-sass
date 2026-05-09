@@ -57,6 +57,7 @@ final class MergedExtension extends Extension {
           left.span,
           mediaContext: left.mediaContext ?? right.mediaContext,
           optional: true,
+          duplicate: left.isDuplicate || right.isDuplicate,
         );
 
   /// Returns all leaf-node [Extension]s in the tree of [MergedExtension]s.
