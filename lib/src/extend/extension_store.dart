@@ -526,16 +526,20 @@ class ExtensionStore {
     List<CssMediaQuery>? left,
     List<CssMediaQuery>? right,
   ) {
-    if (left == null)
+    if (left == null) {
       return (context: right, empty: false, unrepresentable: false);
-    if (right == null)
+    }
+    if (right == null) {
       return (context: left, empty: false, unrepresentable: false);
+    }
 
     var merged = _mergeMediaQueries(left, right);
-    if (merged == null)
+    if (merged == null) {
       return (context: null, empty: false, unrepresentable: true);
-    if (merged.isEmpty)
+    }
+    if (merged.isEmpty) {
       return (context: null, empty: true, unrepresentable: false);
+    }
     return (context: merged, empty: false, unrepresentable: false);
   }
 
