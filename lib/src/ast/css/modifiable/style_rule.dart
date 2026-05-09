@@ -18,6 +18,7 @@ final class ModifiableCssStyleRule extends ModifiableCssParentNode
   /// A reference to the modifiable selector list provided by the extension
   /// store, which may update it over time as new extensions are applied.
   final Box<SelectorList> _selector;
+  Box<SelectorList> get selectorBox => _selector;
 
   final SelectorList originalSelector;
   final FileSpan span;

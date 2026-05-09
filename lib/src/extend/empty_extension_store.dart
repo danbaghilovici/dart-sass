@@ -51,6 +51,10 @@ final class EmptyExtensionStore implements ExtensionStore {
     );
   }
 
+  List<({CssNode anchor, CssNode node})> duplicatedCss(
+          CssStylesheet stylesheet) =>
+      const [];
+
   (ExtensionStore, Map<SelectorList, Box<SelectorList>>) clone() => const (
         EmptyExtensionStore(),
         {},

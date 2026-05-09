@@ -1031,7 +1031,7 @@ final class _EvaluateVisitor
         _throwForUnsatisfiedExtension(unsatisfiedExtension);
       }
 
-      return root.css;
+      return _withDuplicatedCss(root.css, root.extensionStore);
     }
 
     // The imports (and comments between them) that should be included at the
@@ -1073,9 +1073,51 @@ final class _EvaluateVisitor
 
     visitModule(root);
 
-    if (root.transitivelyContainsExtensions) _extendModules(sorted);
+    if (root.transitivelyContainsExtensions) {
+      _extendModules(sorted);
+      for (var module in sorted) {
+        css = _insertDuplicatedCss(
+            css, module.extensionStore.duplicatedCss(module.css));
+      }
+    }
 
     return CssStylesheet(imports + css, root.css.span);
+  }
+
+  /// Returns [stylesheet] with duplicated cross-media extension CSS inserted.
+  CssStylesheet _withDuplicatedCss(
+    CssStylesheet stylesheet,
+    ExtensionStore extensionStore,
+  ) {
+    var duplicatedCss = extensionStore.duplicatedCss(stylesheet);
+    if (duplicatedCss.isEmpty) return stylesheet;
+    return CssStylesheet(
+      _insertDuplicatedCss(stylesheet.children, duplicatedCss),
+      stylesheet.span,
+    );
+  }
+
+  /// Returns [nodes] with duplicated CSS inserted after each corresponding
+  /// anchor node.
+  List<CssNode> _insertDuplicatedCss(
+    List<CssNode> nodes,
+    List<({CssNode anchor, CssNode node})> duplicatedCss,
+  ) {
+    if (duplicatedCss.isEmpty) return nodes;
+
+    var duplicatedByAnchor = Map<CssNode, List<CssNode>>.identity();
+    for (var (:anchor, :node) in duplicatedCss) {
+      (duplicatedByAnchor[anchor] ??= []).add(node);
+    }
+
+    var result = <CssNode>[];
+    for (var node in nodes) {
+      result.add(node);
+      if (duplicatedByAnchor[node] case var duplicatedNodes?) {
+        result.addAll(duplicatedNodes);
+      }
+    }
+    return result;
   }
 
   /// Destructively updates the selectors in each module with the extensions

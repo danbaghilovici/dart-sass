@@ -12,6 +12,7 @@ library;
 import 'package:test/test.dart';
 
 import 'package:sass/sass.dart';
+import 'package:sass/src/exception.dart';
 
 void main() {
   group("emits private-use area characters as escapes in expanded mode", () {
@@ -482,6 +483,139 @@ foo bar {
 foo {
   /* bar end */
 } /* foo end */"""),
+        );
+      });
+    });
+
+    group("cross-media @extend !duplicate", () {
+      test("errors without !duplicate", () {
+        expect(
+          () => compileString("""
+            .a {w: x}
+            @media (min-width: 500px) {
+              .b {@extend .a}
+            }
+          """),
+          throwsA(
+            isA<SassException>().having(
+              (error) => error.message,
+              "message",
+              contains("across media queries"),
+            ),
+          ),
+        );
+      });
+
+      test("duplicates output in the extender's media context", () {
+        expect(
+          compileString("""
+            .a {w: x}
+            @media (min-width: 500px) {
+              .b {@extend .a !duplicate}
+              .c {y: z}
+            }
+          """),
+          equalsIgnoringWhitespace("""
+            .a {
+              w: x;
+            }
+            @media (min-width: 500px) {
+              .b {
+                w: x;
+              }
+            }
+            @media (min-width: 500px) {
+              .c {
+                y: z;
+              }
+            }
+          """),
+        );
+      });
+
+      test("merges media contexts for duplicated output", () {
+        expect(
+          compileString("""
+            @media screen {
+              .a {w: x}
+            }
+            @media (min-width: 500px) {
+              .b {@extend .a !duplicate}
+              .c {y: z}
+            }
+          """),
+          equalsIgnoringWhitespace("""
+            @media screen {
+              .a {
+                w: x;
+              }
+            }
+            @media screen and (min-width: 500px) {
+              .b {
+                w: x;
+              }
+            }
+            @media (min-width: 500px) {
+              .c {
+                y: z;
+              }
+            }
+          """),
+        );
+      });
+
+      test("supports !optional and !duplicate in any order", () {
+        expect(
+          compileString("""
+            .a {w: x}
+            @media (min-width: 500px) {
+              .b {@extend .a !duplicate !optional}
+              .c {@extend .a !optional !duplicate}
+            }
+          """),
+          equalsIgnoringWhitespace("""
+            .a {
+              w: x;
+            }
+            @media (min-width: 500px) {
+              .b, .c {
+                w: x;
+              }
+            }
+          """),
+        );
+      });
+
+      test("errors for unrepresentable duplicate media merges", () {
+        expect(
+          () => compileString("""
+            @media not screen and (color) {
+              .a {w: x}
+            }
+            @media screen and (grid) {
+              .b {@extend .a !duplicate}
+            }
+          """),
+          throwsA(
+            isA<SassException>().having(
+              (error) => error.message,
+              "message",
+              contains("representable media query context"),
+            ),
+          ),
+        );
+      });
+
+      test("errors for duplicate !duplicate flags", () {
+        expect(
+          () => compileString(".a {@extend .b !duplicate !duplicate}"),
+          throwsA(
+            isA<SassFormatException>().having(
+              (error) => error.message,
+              "message",
+              contains("!duplicate should only be written once"),
+            ),
+          ),
         );
       });
     });

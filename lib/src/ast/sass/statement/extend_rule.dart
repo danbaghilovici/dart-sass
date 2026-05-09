@@ -23,12 +23,22 @@ final class ExtendRule extends Statement {
   /// any selectors.
   final bool isOptional;
 
+  /// Whether this extension may duplicate media contexts when necessary.
+  final bool isDuplicate;
+
   final FileSpan span;
 
-  ExtendRule(this.selector, this.span, {bool optional = false})
-      : isOptional = optional;
+  ExtendRule(
+    this.selector,
+    this.span, {
+    bool optional = false,
+    bool duplicate = false,
+  })  : isOptional = optional,
+        isDuplicate = duplicate;
 
   T accept<T>(StatementVisitor<T> visitor) => visitor.visitExtendRule(this);
 
-  String toString() => "@extend $selector${isOptional ? ' !optional' : ''};";
+  String toString() => "@extend $selector"
+      "${isOptional ? ' !optional' : ''}"
+      "${isDuplicate ? ' !duplicate' : ''};";
 }

@@ -936,13 +936,41 @@ abstract class StylesheetParser extends Parser {
     }
 
     var value = almostAnyValue();
-    var optional = scanner.scanChar($exclamation);
-    if (optional) {
-      expectIdentifier("optional");
+    var optional = false;
+    var duplicate = false;
+    var flagStart = scanner.state;
+    while (scanner.scanChar($exclamation)) {
+      switch (identifier()) {
+        case 'optional':
+          if (optional) {
+            error(
+                '!optional should only be written once.', spanFrom(flagStart));
+          }
+          optional = true;
+
+        case 'duplicate':
+          if (duplicate) {
+            error(
+              '!duplicate should only be written once.',
+              spanFrom(flagStart),
+            );
+          }
+          duplicate = true;
+
+        case _:
+          error("Invalid flag name.", spanFrom(flagStart));
+      }
+
       whitespace(consumeNewlines: false);
+      flagStart = scanner.state;
     }
     expectStatementSeparator("@extend rule");
-    return ExtendRule(value, spanFrom(start), optional: optional);
+    return ExtendRule(
+      value,
+      spanFrom(start),
+      optional: optional,
+      duplicate: duplicate,
+    );
   }
 
   /// Consumes a function declaration.
